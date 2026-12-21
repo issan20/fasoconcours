@@ -1,13 +1,21 @@
-const CACHE_NAME = 'fasoconcours-v2';
+const CACHE_NAME = 'fasoconcours-v33';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
+  '/se-former.html',
+  '/formation.html',
   '/tester.html',
   '/css/style.css',
   '/js/app.js',
+  '/js/formation.js',
   '/js/quiz-data.js',
   '/js/quiz-data-monde.js',
   '/js/quiz-data-divers.js',
+  '/js/quiz-data-francais.js',
+  '/js/quiz-data-francais-grammaire.js',
+  '/js/quiz-data-francais-orthographe.js',
+  '/js/quiz-data-francais-conjugaison.js',
+  '/js/quiz-data-francais-vocabulaire.js',
   '/assets/logofasoconcours.png'
 ];
 
@@ -32,6 +40,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Ne pas intercepter les fichiers volumineux docx
+  if (event.request.url.includes('.docx')) return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

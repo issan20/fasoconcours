@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formation complète - FasoConcours</title>
+<link rel="stylesheet" href="css/style.css?v=20261120a">
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+</head>
+<body data-page="formation-reader">
+<header class="formation-reader-header">
+    <a href="se-former.html" class="formation-back" aria-label="Revenir à l'accès">&#8592;</a>
+    <h1 id="formationReaderTitle">Formation complète</h1>
+</header>
+<main class="formation-reader-main">
+    <div id="formationWeb" class="formation-web">
+        <form id="formationSearch" class="formation-search">
+            <label for="formationSearchQuery">Rechercher dans la formation</label>
+            <input id="formationSearchQuery" name="query" type="search" placeholder="Ex. Ouagadougou" autocomplete="off">
+            <button type="submit">Rechercher</button>
+        </form>
+        <p id="formationStatus" class="formation-status" role="status"></p>
+        <button id="formationTocToggle" class="formation-toc-arrow" type="button" aria-expanded="true" aria-controls="formationTocPanel" aria-label="Replier le sommaire" title="Replier le sommaire">&#8249;</button>
+        <div id="formationTocBackdrop" class="formation-toc-backdrop"></div>
+        <div id="formationLayout" class="formation-layout">
+            <aside id="formationTocPanel" class="formation-toc" aria-label="Sommaire de la formation">
+                <h4>Sommaire</h4>
+                <nav id="formationTocList"></nav>
+            </aside>
+            <article id="formationPageContent" class="formation-page"></article>
+        </div>
+        <div class="formation-navigation">
+            <button id="formationPrevious" type="button">Page précédente</button>
+            <div class="formation-nav-center">
+                <span id="formationPageInfo">Chapitre 1 / 1</span>
+                <span class="formation-keyboard-hint">Flèches ← → du clavier ou balayez l'écran</span>
+            </div>
+            <button id="formationNext" type="button">Page suivante</button>
+        </div>
+    </div>
+</main>
+<script src="js/formation.js?v=20261120a"></script>
+<script src="js/content-protection.js?v=20261221a"></script>
+</body>
+</html>

@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Enregistrer le Service Worker pour support PWA
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js')
             .then(reg => console.log('Service Worker enregistré:', reg.scope))
@@ -187,7 +187,7 @@ if ('serviceWorker' in navigator) {
 })();
 
 function setupAccessButtons() {
-    const bindOfferButton = (buttonId, offreType) => {
+    const bindOfferButton = (buttonId, offreType, destination = '') => {
         const btn = document.getElementById(buttonId);
         if (!btn) return;
 
@@ -197,20 +197,13 @@ function setupAccessButtons() {
             setTimeout(() => {
                 btn.style.transform = '';
             }, 150);
-            accessWithCode(offreType);
+            accessWithCode(offreType, destination);
         });
     };
 
-    const previewBtn = document.getElementById('btnPreviewPdf');
-    if (previewBtn) {
-        previewBtn.addEventListener('click', (event) => {
-            event.preventDefault();
-            showPreviewModal();
-        });
-    }
-
     bindOfferButton('btnAccessPackComplet', 'complet');
-    bindOfferButton('btnAccessFormationCode', 'formation');
+    bindOfferButton('btnAccessFormationCode', 'formation', 'formation.html?section=culture');
+    bindOfferButton('btnAccessFrenchFormation', 'formation', 'formation.html?section=francais');
 }
 
 // =======================
@@ -227,14 +220,10 @@ function disablePrintAndSave() {
         if (e.key === 'F12' || (ctrl && e.shiftKey && (e.key === 'I' || e.key === 'i'))) {
             e.preventDefault();
         }
-        // Fermer le modal avec Echap
-        if (e.key === 'Escape') {
-            closePdfModal();
-        }
     });
     
     document.addEventListener('contextmenu', function(e) {
-        if (e.target.closest('#pdfContainer, #fullContent, #pdfModal')) {
+        if (e.target.closest('#fullContent')) {
             e.preventDefault();
             return false;
         }
@@ -932,7 +921,11 @@ function createModalPageViewer(pdf, container, pdfFileName) {
 // =======================
 
 function showPreviewModal() {
-    loadPDFInModal('apercu.pdf', '📖 Aperçu - Encyclopédie des concours');
+    const fullContent = document.getElementById('fullContent');
+    if (fullContent) fullContent.style.display = 'block';
+    if (typeof loadWebFormation === 'function') {
+        loadWebFormation({ preview: true });
+    }
 }
 
 // Ancienne fonction showPreview (gardée pour compatibilité)
@@ -1241,14 +1234,16 @@ async function login() {
     }
 }
 
-async function accessWithCode(offreType) {
+async function accessWithCode(offreType, destination = '') {
+    const formationDestinations = ['formation.html?section=culture', 'formation.html?section=francais'];
+    const formationDestination = formationDestinations.includes(destination) ? destination : '';
     const authLogged = localStorage.getItem(AUTH_LOGGED_IN_KEY) === 'true';
     const authEmail = localStorage.getItem(AUTH_EMAIL_KEY);
 
     if (!authLogged || !authEmail) {
         alert('🔒 Veuillez saisir votre e-mail et votre code d\'accès pour continuer.');
-        const currentPath = location.pathname.split('/').pop() || 'index.html';
-        location.href = `auth.html?mode=login&return=${encodeURIComponent(currentPath)}`;
+        const returnTarget = formationDestination || ((offreType === 'formation' || offreType === 'complet') ? 'formation.html' : (location.pathname.split('/').pop() || 'index.html'));
+        location.href = `auth.html?mode=login&return=${encodeURIComponent(returnTarget)}`;
         return;
     }
 
@@ -1277,7 +1272,7 @@ async function accessWithCode(offreType) {
                 // Restaurer currentUser depuis localStorage
                 currentUser.offre = savedOffre;
                 currentUser.expiration = expDate;
-                unlockContent(offreType);
+                unlockContent(offreType, formationDestination);
                 return;
             }
         }
@@ -1297,7 +1292,7 @@ async function accessWithCode(offreType) {
             alert("❌ Votre offre ne donne pas accès aux quiz.");
             return;
         }
-        unlockContent(offreType);
+        unlockContent(offreType, formationDestination);
         return;
     }
 
@@ -1389,7 +1384,7 @@ async function accessWithCode(offreType) {
             alert("✅ Code activé !");
         }
         showAccessStatus();
-        unlockContent(offreType);
+        unlockContent(offreType, formationDestination);
         
     } catch (err) {
         console.error(err);
@@ -1397,18 +1392,26 @@ async function accessWithCode(offreType) {
     }
 }
 
-function unlockContent(offreType) {
+function unlockContent(offreType, destination = '') {
     // ✅ LOGIQUE SIMPLIFIÉE: Si l'offre est "complet", débloquer TOUT sans demander de code
     // Sinon, débloquer selon le type demandé
     const offreToUnlock = currentUser.offre || offreType;
 
     if (offreToUnlock === 'complet' || offreType === 'complet') {
         // Pack complet: débloquer formation ET quiz
+        if (document.getElementById('btnAccessFormationCode')) {
+            location.href = destination || 'formation.html';
+            return;
+        }
         const hasFormationSurface = !!document.getElementById('pdfModal') || !!document.getElementById('fullContent');
         const hasQuizSurface = !!document.getElementById('quizInterface');
 
         if (hasFormationSurface) {
-            loadPDFInModal('livre-complet.pdf', '⭐ Pack complet - Formation complète');
+            if (!document.getElementById('formationWeb')) {
+                location.href = destination || 'formation.html';
+                return;
+            }
+            if (typeof loadWebFormation === 'function') loadWebFormation();
             const fullContent = document.getElementById("fullContent");
             if (fullContent) {
                 fullContent.style.display = "block";
@@ -1426,7 +1429,8 @@ function unlockContent(offreType) {
         // Pas de bascule automatique ici: on débloque seulement la page courante.
     } else if (offreToUnlock === 'formation' || offreType === 'formation') {
         // Formation seule
-        loadPDFInModal('livre-complet.pdf', '📚 Formation complète - Encyclopédie des concours');
+        location.href = destination || 'formation.html';
+        return;
         const fullContent = document.getElementById("fullContent");
         if (fullContent) {
             fullContent.style.display = "block";
@@ -1525,5 +1529,4 @@ if (typeof showExamen === 'undefined') {
 if (typeof window !== 'undefined') {
     window.accessWithCode = accessWithCode;
     window.showPreviewModal = showPreviewModal;
-    window.closePdfModal = closePdfModal;
 }

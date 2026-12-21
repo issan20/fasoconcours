@@ -68,6 +68,7 @@
 
 <script src="js/app.js?v=20260429a"></script>
 <script>
+document.addEventListener("DOMContentLoaded", function() {
     const savedEmail = localStorage.getItem('fasoconcours_auth_email') || localStorage.getItem('fasoconcours_email');
 
     if (savedEmail) {
@@ -80,5 +81,6 @@
 });
 </script>
 
+<script src="js/content-protection.js?v=20261221a"></script>
 </body>
 </html>

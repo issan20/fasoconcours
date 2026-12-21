@@ -877,6 +877,14 @@ function mettreAJourBanqueQuestions() {
             banqueQuestions.push(...questions);
         }
     }
+    const themesFrancais = (typeof globalThis !== 'undefined' && globalThis.thematiquesFrancais)
+        ? globalThis.thematiquesFrancais
+        : null;
+    if (themesFrancais) {
+        Object.values(themesFrancais).forEach(theme => {
+            (theme.series || []).forEach(serie => banqueQuestions.push(...(serie.questions || [])));
+        });
+    }
     console.log(`✅ ${banqueQuestions.length} questions chargées pour les examens`);
 }
 
@@ -908,6 +916,11 @@ function getCollectionByGroup(group) {
     if (group === 'burkina') return thematiques;
     if (group === 'monde') return thematiquesMonde;
     if (group === 'diverses') return seriesDiverses;
+    if (group === 'francais') {
+        const theme = globalThis.thematiquesFrancais
+            && globalThis.thematiquesFrancais[currentThemeContext.categoryKey];
+        return theme ? theme.series : null;
+    }
     if (group === 'afrique') {
         if (typeof globalThis !== 'undefined' && globalThis.thematiquesAfrique) {
             return globalThis.thematiquesAfrique;
@@ -922,12 +935,20 @@ function restartCurrentThemeQuiz() {
         showQuizThematique();
         return;
     }
-
     const { group, key } = currentThemeContext;
     if (group === 'burkina') return demarrerQuiz(key);
     if (group === 'afrique') return demarrerQuizAfrique(key);
     if (group === 'monde') return demarrerQuizMonde(key);
     if (group === 'diverses') return demarrerSerieDiverses(key);
+    if (group === 'francais' && currentThemeContext.categoryKey === 'test-francais') {
+        currentAnswers = new Array(currentQuiz.questions.length).fill(null);
+        return afficherQuestion(0);
+    }
+    if (group === 'francais' && ['grammaire', 'orthographe'].includes(currentThemeContext.categoryKey)) {
+        currentAnswers = new Array(currentQuiz.questions.length).fill(null);
+        return afficherQuestion(0);
+    }
+    if (group === 'francais') return demarrerQuizFrancais(currentThemeContext.categoryKey, key);
     showQuizThematique();
 }
 
@@ -938,6 +959,12 @@ function startNextThemeQuiz() {
     }
 
     const { group, key } = currentThemeContext;
+    if (group === 'francais' && currentThemeContext.categoryKey === 'test-francais') {
+        return demarrerTestFrancais();
+    }
+    if (group === 'francais' && ['grammaire', 'orthographe'].includes(currentThemeContext.categoryKey)) {
+        return demarrerQuizFrancais(currentThemeContext.categoryKey, 'aleatoire');
+    }
     const collection = getCollectionByGroup(group);
     if (!collection) {
         alert('Impossible de charger la thématique suivante.');
@@ -945,19 +972,22 @@ function startNextThemeQuiz() {
         return;
     }
 
-    const keys = Object.keys(collection);
+    const keys = Array.isArray(collection)
+        ? collection.map(item => item.key)
+        : Object.keys(collection);
     const currentIndex = keys.indexOf(key);
     const nextIndex = currentIndex + 1;
     if (currentIndex < 0 || nextIndex >= keys.length) {
-        if (group === 'diverses') {
+        if (group === 'diverses' || group === 'francais') {
             alert('Vous etes deja sur la derniere serie de cette rubrique.');
         } else {
             alert('Vous etes deja sur la derniere thematique de cette rubrique.');
         }
-        if (group === 'burkina' || group === 'afrique' || group === 'monde') {
+        if (group === 'burkina' || group === 'afrique' || group === 'monde' || group === 'francais') {
             if (group === 'burkina') showThemesBurkinaFaso();
             if (group === 'afrique') showThemesAfrique();
             if (group === 'monde') showThemesMonde();
+            if (group === 'francais') showSeriesFrancais(currentThemeContext.categoryKey);
         } else if (group === 'diverses') {
             showSeriesDiverses();
         } else {
@@ -971,6 +1001,7 @@ function startNextThemeQuiz() {
     if (group === 'afrique') return demarrerQuizAfrique(nextKey);
     if (group === 'monde') return demarrerQuizMonde(nextKey);
     if (group === 'diverses') return demarrerSerieDiverses(nextKey);
+    if (group === 'francais') return demarrerQuizFrancais(currentThemeContext.categoryKey, nextKey);
 }
 
 const seriesDiverses = (typeof globalThis !== 'undefined' && globalThis.seriesDiverses)
@@ -3020,11 +3051,6 @@ const rubriquesQuiz = {
         titre: '🧩 Questions diverses',
         description: 'Questions variées réparties en séries progressives.',
         disponible: true
-    },
-    examen: {
-        titre: '📋 Passer un examen',
-        description: 'Examen complet de 50 questions.',
-        disponible: true
     }
 };
 
@@ -3032,10 +3058,234 @@ function showQuizThematique() {
     const container = document.getElementById('quizContent');
     if (!container) return;
 
-    let html = `
+    const categories = [
+        {
+            key: 'culture',
+            titre: 'CULTURE GÉNÉRALE - HISTOIRE - GÉOGRAPHIE - POLITIQUE - SOCIÉTÉ',
+            description: 'Retrouvez ici les quiz thématiques déjà disponibles.',
+            disponible: true
+        },
+        {
+            key: 'francais',
+            titre: 'FRANÇAIS',
+            description: 'QCM originaux sur la grammaire, l’orthographe, la conjugaison et le vocabulaire.',
+            disponible: true
+        },
+        { titre: 'LITTÉRATURE - PHILOSOPHIE' },
+        { titre: 'MATHÉMATIQUES' },
+        { titre: 'PHYSIQUE - CHIMIE' },
+        { titre: 'SCIENCE DE LA VIE ET DE LA TERRE' },
+        { titre: 'DROIT - SOCIOLOGIE - ÉCONOMIE' },
+        { titre: 'PSYCHOTECHNIQUE' },
+        {
+            key: 'examen',
+            titre: 'PASSER UN EXAMEN',
+            description: 'Un examen de 50 questions tirées de l’ensemble des thématiques disponibles.',
+            disponible: true
+        }
+    ];
+
+    container.innerHTML = `
         <div class="rubriques-header">
             <h3>📚 Vos rubriques d'entraînement</h3>
             <p>Sélectionnez une rubrique pour commencer votre préparation.</p>
+        </div>
+        <div class="rubriques-grid">
+            ${categories.map(category => {
+                const available = Boolean(category.disponible);
+                return `
+                    <div class="rubrique-card ${available ? '' : 'disabled'}"
+                        ${available ? `data-category-key="${category.key}"` : ''}
+                        ${available ? '' : 'aria-disabled="true"'}>
+                        <div class="rubrique-top">
+                            <span class="rubrique-badge ${available ? 'ready' : 'soon'}">${available ? 'Disponible' : 'En préparation'}</span>
+                        </div>
+                        <h4>${category.titre}</h4>
+                        <p>${category.description || 'Les contenus de cette rubrique seront ajoutés prochainement.'}</p>
+                        <div class="rubrique-meta">${category.key === 'examen' ? 'Examen de 50 questions' : (available ? 'Quiz disponibles' : 'Contenu à venir')}</div>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+
+    container.querySelectorAll('.rubrique-card[data-category-key]').forEach(card => {
+        card.addEventListener('click', () => {
+            if (card.dataset.categoryKey === 'culture') showRubriquesCulture();
+            if (card.dataset.categoryKey === 'examen') showExamen();
+            if (card.dataset.categoryKey === 'francais') showRubriquesFrancais();
+        });
+    });
+}
+
+function showRubriquesFrancais() {
+    const container = document.getElementById('quizContent');
+    const categories = globalThis.thematiquesFrancais;
+    if (!container || !categories) return;
+
+    const categoryCards = Object.entries(categories).map(([key, category]) => `
+        <div class="rubrique-card" data-francais-key="${key}" role="button" tabindex="0">
+            <div class="rubrique-top"><span class="rubrique-badge ready">Disponible</span></div>
+            <h4>${category.titre.replace(/^Français - /, '')}</h4>
+        </div>
+    `).join('');
+    const testCard = `
+        <div class="rubrique-card" data-francais-key="test-francais" role="button" tabindex="0">
+            <div class="rubrique-top"><span class="rubrique-badge ready">Disponible</span></div>
+            <h4>Passer un test de français</h4>
+        </div>
+    `;
+
+    container.innerHTML = `
+        <div class="rubriques-header">
+            <button class="quiz-nav-btn" type="button" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <h3>FRANÇAIS</h3>
+            <p>Choisissez une sous-rubrique pour commencer les QCM.</p>
+        </div>
+        <div class="rubriques-grid">
+            ${categoryCards}
+            ${testCard}
+        </div>
+    `;
+
+    const openSeries = card => {
+        if (card.dataset.francaisKey === 'test-francais') {
+            demarrerTestFrancais();
+        } else if (['grammaire', 'orthographe', 'conjugaison'].includes(card.dataset.francaisKey)) {
+            demarrerQuizFrancais(card.dataset.francaisKey, 'aleatoire');
+        } else {
+            showSeriesFrancais(card.dataset.francaisKey);
+        }
+    };
+    container.querySelectorAll('.rubrique-card[data-francais-key]').forEach(card => {
+        card.addEventListener('click', () => openSeries(card));
+        card.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openSeries(card);
+            }
+        });
+    });
+}
+
+function showSeriesFrancais(themeKey) {
+    const container = document.getElementById('quizContent');
+    const theme = globalThis.thematiquesFrancais && globalThis.thematiquesFrancais[themeKey];
+    if (!container || !theme) return;
+
+    container.innerHTML = `
+        <div class="rubriques-header">
+            <button class="quiz-nav-btn" type="button" onclick="showRubriquesFrancais()">◀ Retour au français</button>
+            <h3>${theme.titre}</h3>
+            <p>Choisissez une série de QCM.</p>
+        </div>
+        <div class="rubriques-grid">
+            ${theme.series.map(serie => `
+                <div class="rubrique-card" data-francais-theme="${themeKey}" data-francais-serie="${serie.key}" role="button" tabindex="0">
+                    <div class="rubrique-top"><span class="rubrique-badge ready">${serie.niveau}</span></div>
+                    <h4>${serie.titre}</h4>
+                    <div class="rubrique-meta">${serie.questions.length} questions</div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+
+    const startSeries = card => demarrerQuizFrancais(card.dataset.francaisTheme, card.dataset.francaisSerie);
+    container.querySelectorAll('.rubrique-card[data-francais-serie]').forEach(card => {
+        card.addEventListener('click', () => startSeries(card));
+        card.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                startSeries(card);
+            }
+        });
+    });
+}
+
+function melangerQuestions(questions) {
+    const shuffled = [...questions];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+}
+
+function collecterToutesLesQuestionsFrancaises() {
+    const themes = globalThis.thematiquesFrancais;
+    if (!themes) return [];
+
+    const questions = [];
+    Object.values(themes).forEach(theme => {
+        const series = theme.series || [];
+        if (series.length) {
+            series.forEach(serie => {
+                (serie.questions || []).forEach(question => questions.push(question));
+            });
+        } else {
+            (theme.questions || []).forEach(question => questions.push(question));
+        }
+    });
+    return questions;
+}
+
+function demarrerTestFrancais() {
+    const pool = collecterToutesLesQuestionsFrancaises();
+    if (!pool.length) {
+        alert('La banque de questions de français est vide.');
+        return;
+    }
+
+    const questions = melangerQuestions(pool).slice(0, 50);
+    currentQuiz = {
+        titre: 'Test de français - Série aléatoire',
+        questions
+    };
+    currentThemeContext = { group: 'francais', categoryKey: 'test-francais', key: 'aleatoire' };
+    currentAnswers = new Array(questions.length).fill(null);
+    afficherQuestion(0);
+}
+
+function demarrerQuizFrancais(themeKey, serieKey) {
+    const theme = globalThis.thematiquesFrancais && globalThis.thematiquesFrancais[themeKey];
+    const isRandomFrenchBank = ['grammaire', 'orthographe', 'conjugaison', 'vocabulaire'].includes(themeKey);
+    const serie = !isRandomFrenchBank && theme && theme.series.find(item => item.key === serieKey);
+    const questionPool = isRandomFrenchBank ? theme && theme.questions : serie && serie.questions;
+    if (!questionPool || !questionPool.length) {
+        alert(isRandomFrenchBank
+            ? (themeKey === 'orthographe'
+                ? "La banque de questions d'orthographe est vide."
+                : themeKey === 'conjugaison'
+                    ? 'La banque de questions de conjugaison est vide.'
+                    : 'La banque de questions de grammaire est vide.')
+            : 'Cette série ne contient pas encore de questions.');
+        return;
+    }
+
+    const questions = [...questionPool];
+    for (let i = questions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [questions[i], questions[j]] = [questions[j], questions[i]];
+    }
+    const selectedQuestions = isRandomFrenchBank ? questions.slice(0, 20) : questions;
+    currentQuiz = {
+        titre: isRandomFrenchBank ? `${theme.titre} - Série aléatoire` : `${theme.titre} - ${serie.titre}`,
+        questions: selectedQuestions
+    };
+    currentThemeContext = { group: 'francais', categoryKey: themeKey, key: isRandomFrenchBank ? 'aleatoire' : serieKey };
+    currentAnswers = new Array(currentQuiz.questions.length).fill(null);
+    afficherQuestion(0);
+}
+
+function showRubriquesCulture() {
+    const container = document.getElementById('quizContent');
+    if (!container) return;
+
+    let html = `
+        <div class="rubriques-header">
+            <button class="quiz-nav-btn" type="button" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <h3>CULTURE GÉNÉRALE - HISTOIRE - GÉOGRAPHIE - POLITIQUE - SOCIÉTÉ</h3>
+            <p>Choisissez un espace pour poursuivre votre entraînement.</p>
         </div>
         <div class="rubriques-grid">
     `;
@@ -3064,8 +3314,6 @@ function showQuizThematique() {
             metaText = nbSeries > 0
                 ? `${nbSeries} series (${nbQuestions} questions)`
                 : 'Series en preparation';
-        } else if (key === 'examen') {
-            metaText = 'Examen de 50 questions';
         }
 
         html += `
@@ -3118,10 +3366,6 @@ function ouvrirRubriqueQuiz(rubriqueKey) {
         return;
     }
 
-    if (rubriqueKey === 'examen') {
-        showExamen();
-        return;
-    }
 }
 
 function showThemesBurkinaFaso() {
@@ -3149,7 +3393,7 @@ function showThemesBurkinaFaso() {
     html += `
         </div>
         <div class="quiz-nav">
-            <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <button class="quiz-nav-btn" onclick="showRubriquesCulture()">◀ Retour aux rubriques</button>
         </div>
     `;
 
@@ -3194,7 +3438,7 @@ function showThemesMonde() {
     html += `
         </div>
         <div class="quiz-nav">
-            <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <button class="quiz-nav-btn" onclick="showRubriquesCulture()">◀ Retour aux rubriques</button>
         </div>
     `;
 
@@ -3226,7 +3470,7 @@ function showSeriesDiverses() {
             </div>
             <p style="text-align:center; color:#666;">Les series ne sont pas encore chargees.</p>
             <div class="quiz-nav">
-                <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+                <button class="quiz-nav-btn" onclick="showRubriquesCulture()">◀ Retour aux rubriques</button>
             </div>
         `;
         return;
@@ -3253,7 +3497,7 @@ function showSeriesDiverses() {
     html += `
         </div>
         <div class="quiz-nav">
-            <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <button class="quiz-nav-btn" onclick="showRubriquesCulture()">◀ Retour aux rubriques</button>
         </div>
     `;
 
@@ -3377,10 +3621,15 @@ function afficherCorrectionQuiz() {
     let score = 0;
     let correctionHtml = '<h3>📝 Correction du quiz</h3>';
     const isSerieQuiz = currentThemeContext && currentThemeContext.group === 'diverses';
-    const restartLabel = isSerieQuiz ? 'Reprendre le quiz' : 'Reprendre ce quizz';
+    const isFrenchQuiz = currentThemeContext && currentThemeContext.group === 'francais';
+    const isRandomFrenchBankQuiz = isFrenchQuiz
+        && ['grammaire', 'orthographe', 'test-francais'].includes(currentThemeContext.categoryKey);
+    const restartLabel = isSerieQuiz || isRandomFrenchBankQuiz ? 'Revoir ce quiz' : 'Reprendre ce quizz';
     const nextLabel = isSerieQuiz
         ? 'Passer au quizz de la serie suivante'
-        : 'Passer au quiz de la thematique suivante';
+        : (isRandomFrenchBankQuiz
+            ? 'Nouvelle série aléatoire'
+            : (isFrenchQuiz ? 'Passer à la série suivante' : 'Passer au quiz de la thematique suivante'));
     
     currentQuiz.questions.forEach((q, i) => {
         const estCorrect = isAnswerCorrect(q, currentAnswers[i]);
@@ -3394,6 +3643,7 @@ function afficherCorrectionQuiz() {
                 <div class="correction-question">Question ${i+1}: ${q.texte}</div>
                 <div class="correction-answer">Votre réponse: <strong>${userAnswer}</strong></div>
                 <div class="correction-correct">Réponse correcte: <strong>${correctAnswer}</strong></div>
+                ${q.explication ? `<p class="correction-explanation">${q.explication}</p>` : ''}
             </div>
         `;
     });
@@ -3411,7 +3661,11 @@ function afficherCorrectionQuiz() {
             <button class="quiz-nav-btn primary" onclick="startNextThemeQuiz()">${nextLabel}</button>
         </div>
         <div class="quiz-nav" style="justify-content:center; margin-top:10px;">
-            <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <button class="quiz-nav-btn" onclick="${isFrenchQuiz
+                ? (isRandomFrenchBankQuiz
+                    ? 'showRubriquesFrancais()'
+                    : `showSeriesFrancais('${currentThemeContext.categoryKey}')`)
+                : 'showRubriquesCulture()'}">◀ ${isRandomFrenchBankQuiz ? 'Retour aux rubriques' : (isFrenchQuiz ? 'Retour aux séries' : 'Retour aux rubriques')}</button>
         </div>
     `;
     
@@ -3550,7 +3804,7 @@ function showThemesAfrique() {
             </div>
             <p style="text-align:center; color:#b71c1c;">Les données AFRIQUE ne sont pas encore chargées.</p>
             <div class="quiz-nav">
-                <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+                <button class="quiz-nav-btn" onclick="showRubriquesCulture()">◀ Retour aux rubriques</button>
             </div>
         `;
         return;
@@ -3577,7 +3831,7 @@ function showThemesAfrique() {
     html += `
         </div>
         <div class="quiz-nav">
-            <button class="quiz-nav-btn" onclick="showQuizThematique()">◀ Retour aux rubriques</button>
+            <button class="quiz-nav-btn" onclick="showRubriquesCulture()">◀ Retour aux rubriques</button>
         </div>
     `;
 
@@ -3635,6 +3889,7 @@ if (typeof window !== 'undefined') {
     window.startNextThemeQuiz = startNextThemeQuiz;
     window.showExamen = showExamen;
     window.reprendreExamenActuel = reprendreExamenActuel;
+    window.demarrerTestFrancais = demarrerTestFrancais;
 }
 
 // Donnees generees automatiquement depuis les fichiers DOCX AFRIQUE
@@ -4472,7 +4727,3 @@ thematiquesAfrique.sport_en_afrique.questions = [
 
 // Recalcule la banque avec les th�mes Afrique
 mettreAJourBanqueQuestions();
-
-
-
-

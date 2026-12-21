@@ -4,27 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 <title>Se former - FasoConcours</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261120b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<!-- 🔧 FIX pour les fichiers PDF -->
-<script>
-    // Forcer le bon type MIME pour les PDF
-    const originalFetch = window.fetch;
-    window.fetch = function(url, options) {
-        if (typeof url === 'string' && url.includes('.pdf')) {
-            console.log('Interception PDF:', url);
-            return originalFetch(url, options).then(response => {
-                if (response.status === 204) {
-                    console.warn('HTTP 204 détecté, tentative avec cache bypass');
-                    return originalFetch(url + '?t=' + Date.now(), options);
-                }
-                return response;
-            });
-        }
-        return originalFetch(url, options);
-    };
-</script>
 </head>
 <body>
 
@@ -49,38 +31,62 @@
 
 <section class="hero">
     <h2>📖 Formation intensive</h2>
-    <p class="hero-intro-home">Réussir commence ici. Accédez à la formation la plus complète sur les concours du Burkina Faso : fiches détaillées couvrant les thématiques les plus variées aussi bien sur le Burkina Faso, l'Afrique et le Reste du Monde.</p>
+    <p class="hero-intro-home">Réussir commence ici. Préparez vos concours grâce à des formations en culture générale, français, littérature et philosophie, mathématiques, sciences, droit et psychotechnique. Accédez aux rubriques disponibles et suivez l'évolution de celles en cours de préparation.</p>
 </section>
 
-<section style="text-align: center; padding: 20px;">
-    <h3>📄 Aperçu gratuit</h3>
-    <button id="btnPreviewPdf" onclick="showPreviewModal()" style="background:#0a7f3f; color:white; padding:12px 25px; border:none; border-radius:5px; cursor:pointer; font-size:16px;">
-        📖 Voir un aperçu (10 premières pages)
-    </button>
-    
-    <hr style="margin: 40px 0;">
-    
-    <h3>📚 Formation complète</h3>
-    <button id="btnAccessFormationCode" onclick="accessWithCode('formation')" style="background:#ff9800; color:white; padding:15px 30px; border:none; border-radius:5px; cursor:pointer; font-size:18px;">
-        🔓 Accéder avec mon code
-    </button>
-    
-    <div id="fullContent" style="display:none; margin-top:30px;">
-        <h3>📖 Encyclopédie des concours - Tome 1</h3>
-        <div id="pdfContainer" style="background:white; border-radius:10px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,0.1);"></div>
+<section class="quiz-section" style="padding: 20px; max-width: 1200px; margin: 0 auto;">
+    <div class="rubriques-header formation-rubriques-header">
+        <h3>RUBRIQUES DE FORMATIONS</h3>
+    </div>
+    <div class="rubriques-grid">
+        <article class="rubrique-card formation-rubrique-card formation-rubrique-culture">
+            <div class="rubrique-top">
+                <span class="rubrique-badge ready">Disponible</span>
+            </div>
+            <h4>CULTURE GÉNÉRALE - HISTOIRE - GÉOGRAPHIE - POLITIQUE - SOCIÉTÉ</h4>
+            <button id="btnAccessFormationCode" class="formation-rubrique-access" type="button">
+                Accéder à la formation
+            </button>
+        </article>
+        <article class="rubrique-card formation-rubrique-card formation-rubrique-francais">
+            <div class="rubrique-top"><span class="rubrique-badge ready">Disponible</span></div>
+            <h4>FRANÇAIS</h4>
+            <button id="btnAccessFrenchFormation" class="formation-rubrique-access" type="button">
+                Accéder à la formation
+            </button>
+        </article>
+        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
+            <h4>LITTÉRATURE - PHILOSOPHIE</h4>
+            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        </article>
+        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
+            <h4>MATHÉMATIQUES</h4>
+            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        </article>
+        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
+            <h4>PHYSIQUE - CHIMIE</h4>
+            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        </article>
+        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
+            <h4>SCIENCE DE LA VIE ET DE LA TERRE</h4>
+            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        </article>
+        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
+            <h4>DROIT - SOCIOLOGIE - ÉCONOMIE</h4>
+            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        </article>
+        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
+            <h4>PSYCHOTECHNIQUE</h4>
+            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        </article>
     </div>
 </section>
-
-<!-- MODAL PLEIN ÉCRAN POUR LE PDF -->
-<div id="pdfModal" class="pdf-modal">
-    <div class="pdf-modal-content">
-        <div class="pdf-modal-header">
-            <span class="pdf-modal-title" id="pdfModalTitle">📖 Lecteur PDF</span>
-            <button class="pdf-modal-close" onclick="closePdfModal()">&times;</button>
-        </div>
-        <div id="pdfModalContainer" class="pdf-modal-body"></div>
-    </div>
-</div>
 
 <footer class="site-footer">
     <div class="footer-row">
@@ -95,7 +101,7 @@
     <p class="footer-copy">&copy; 2026 FasoConcours - Tous droits réservés.</p>
 </footer>
 
-<script src="js/app.js?v=20260429a"></script>
+<script src="js/app.js?v=20261120a"></script>
 
 <script>
 // ✅ Pas d'auto-déverrouillage : l'utilisateur doit cliquer sur le bouton "Accéder avec mon code"
@@ -109,5 +115,6 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 });
 </script>
+<script src="js/content-protection.js?v=20261221a"></script>
 </body>
 </html>
