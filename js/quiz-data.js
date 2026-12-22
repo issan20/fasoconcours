@@ -885,6 +885,14 @@ function mettreAJourBanqueQuestions() {
             (theme.series || []).forEach(serie => banqueQuestions.push(...(serie.questions || [])));
         });
     }
+    const themesSvt = (typeof globalThis !== 'undefined' && globalThis.thematiquesSvt)
+        ? globalThis.thematiquesSvt
+        : null;
+    if (themesSvt) {
+        Object.values(themesSvt).forEach(theme => {
+            if (Array.isArray(theme.questions)) banqueQuestions.push(...theme.questions);
+        });
+    }
     console.log(`✅ ${banqueQuestions.length} questions chargées pour les examens`);
 }
 
@@ -921,6 +929,7 @@ function getCollectionByGroup(group) {
             && globalThis.thematiquesFrancais[currentThemeContext.categoryKey];
         return theme ? theme.series : null;
     }
+    if (group === 'svt') return globalThis.thematiquesSvt;
     if (group === 'afrique') {
         if (typeof globalThis !== 'undefined' && globalThis.thematiquesAfrique) {
             return globalThis.thematiquesAfrique;
@@ -948,6 +957,10 @@ function restartCurrentThemeQuiz() {
         currentAnswers = new Array(currentQuiz.questions.length).fill(null);
         return afficherQuestion(0);
     }
+    if (group === 'svt') {
+        currentAnswers = new Array(currentQuiz.questions.length).fill(null);
+        return afficherQuestion(0);
+    }
     if (group === 'francais') return demarrerQuizFrancais(currentThemeContext.categoryKey, key);
     showQuizThematique();
 }
@@ -965,6 +978,7 @@ function startNextThemeQuiz() {
     if (group === 'francais' && ['grammaire', 'orthographe'].includes(currentThemeContext.categoryKey)) {
         return demarrerQuizFrancais(currentThemeContext.categoryKey, 'aleatoire');
     }
+    if (group === 'svt') return demarrerQuizSvt(currentThemeContext.categoryKey);
     const collection = getCollectionByGroup(group);
     if (!collection) {
         alert('Impossible de charger la thématique suivante.');
@@ -1002,6 +1016,7 @@ function startNextThemeQuiz() {
     if (group === 'monde') return demarrerQuizMonde(nextKey);
     if (group === 'diverses') return demarrerSerieDiverses(nextKey);
     if (group === 'francais') return demarrerQuizFrancais(currentThemeContext.categoryKey, nextKey);
+    if (group === 'svt') return demarrerQuizSvt(nextKey);
 }
 
 const seriesDiverses = (typeof globalThis !== 'undefined' && globalThis.seriesDiverses)
@@ -3074,7 +3089,12 @@ function showQuizThematique() {
         { titre: 'LITTÉRATURE - PHILOSOPHIE' },
         { titre: 'MATHÉMATIQUES' },
         { titre: 'PHYSIQUE - CHIMIE' },
-        { titre: 'SCIENCE DE LA VIE ET DE LA TERRE' },
+        {
+            key: 'svt',
+            titre: 'SCIENCE DE LA VIE ET DE LA TERRE',
+            description: 'QCM de SVT avec les niveaux BEPC et BAC.',
+            disponible: true
+        },
         { titre: 'DROIT - SOCIOLOGIE - ÉCONOMIE' },
         { titre: 'PSYCHOTECHNIQUE' },
         {
@@ -3114,6 +3134,7 @@ function showQuizThematique() {
             if (card.dataset.categoryKey === 'culture') showRubriquesCulture();
             if (card.dataset.categoryKey === 'examen') showExamen();
             if (card.dataset.categoryKey === 'francais') showRubriquesFrancais();
+            if (card.dataset.categoryKey === 'svt') showRubriquesSvt();
         });
     });
 }
@@ -3565,6 +3586,9 @@ function afficherQuestion(index) {
     
     const q = currentQuiz.questions[index];
     const isMulti = isMultiAnswerQuestion(q);
+    const hasAnswer = isMulti
+        ? Array.isArray(currentAnswers[index]) && currentAnswers[index].length > 0
+        : currentAnswers[index] !== null;
     let optionsHtml = '';
     q.options.forEach((opt, optIndex) => {
         const isChecked = isOptionSelected(index, optIndex, q);
@@ -3586,10 +3610,19 @@ function afficherQuestion(index) {
         </div>
         <div class="quiz-question">
             <p><strong>${q.texte}</strong></p>
-            ${isMulti ? '<p style="margin-top:-8px; color:#666; font-size:14px;">Selectionnez plusieurs reponses si necessaire.</p>' : ''}
+            ${isMulti && !(currentThemeContext && currentThemeContext.group === 'svt')
+                ? '<p style="margin-top:-8px; color:#666; font-size:14px;">Selectionnez plusieurs reponses si necessaire.</p>'
+                : ''}
             <div class="quiz-options">
                 ${optionsHtml}
             </div>
+            ${currentThemeContext && currentThemeContext.group === 'svt'
+                && hasAnswer
+                && q.explication
+                ? `<div class="correction-card ${isAnswerCorrect(q, currentAnswers[index]) ? 'correct' : 'incorrect'}">
+                    <p class="correction-explanation">${q.explication}</p>
+                   </div>`
+                : ''}
         </div>
         <div class="quiz-nav">
             ${index > 0 ? `<button class="quiz-nav-btn" onclick="afficherQuestion(${index - 1})">◀ Précédent</button>` : ''}
@@ -3615,6 +3648,9 @@ function repondre(questionIndex, reponseIndex) {
     }
 
     currentAnswers[questionIndex] = reponseIndex;
+    if (currentThemeContext && currentThemeContext.group === 'svt') {
+        afficherQuestion(questionIndex);
+    }
 }
 
 function afficherCorrectionQuiz() {
@@ -3622,14 +3658,19 @@ function afficherCorrectionQuiz() {
     let correctionHtml = '<h3>📝 Correction du quiz</h3>';
     const isSerieQuiz = currentThemeContext && currentThemeContext.group === 'diverses';
     const isFrenchQuiz = currentThemeContext && currentThemeContext.group === 'francais';
+    const isSvtQuiz = currentThemeContext && currentThemeContext.group === 'svt';
     const isRandomFrenchBankQuiz = isFrenchQuiz
         && ['grammaire', 'orthographe', 'test-francais'].includes(currentThemeContext.categoryKey);
-    const restartLabel = isSerieQuiz || isRandomFrenchBankQuiz ? 'Revoir ce quiz' : 'Reprendre ce quizz';
+    const restartLabel = isSerieQuiz || isRandomFrenchBankQuiz || isSvtQuiz
+        ? 'Revoir ce quiz'
+        : 'Reprendre ce quizz';
     const nextLabel = isSerieQuiz
         ? 'Passer au quizz de la serie suivante'
         : (isRandomFrenchBankQuiz
             ? 'Nouvelle série aléatoire'
-            : (isFrenchQuiz ? 'Passer à la série suivante' : 'Passer au quiz de la thematique suivante'));
+            : (isFrenchQuiz
+                ? 'Passer à la série suivante'
+                : (isSvtQuiz ? 'Nouvelle série aléatoire' : 'Passer au quiz de la thematique suivante')));
     
     currentQuiz.questions.forEach((q, i) => {
         const estCorrect = isAnswerCorrect(q, currentAnswers[i]);
@@ -3665,7 +3706,7 @@ function afficherCorrectionQuiz() {
                 ? (isRandomFrenchBankQuiz
                     ? 'showRubriquesFrancais()'
                     : `showSeriesFrancais('${currentThemeContext.categoryKey}')`)
-                : 'showRubriquesCulture()'}">◀ ${isRandomFrenchBankQuiz ? 'Retour aux rubriques' : (isFrenchQuiz ? 'Retour aux séries' : 'Retour aux rubriques')}</button>
+                : (isSvtQuiz ? 'showRubriquesSvt()' : 'showRubriquesCulture()')}">◀ ${isRandomFrenchBankQuiz ? 'Retour aux rubriques' : (isFrenchQuiz ? 'Retour aux séries' : 'Retour aux rubriques')}</button>
         </div>
     `;
     
