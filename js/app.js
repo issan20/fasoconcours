@@ -204,6 +204,7 @@ function setupAccessButtons() {
     bindOfferButton('btnAccessPackComplet', 'complet');
     bindOfferButton('btnAccessFormationCode', 'formation', 'formation.html?section=culture');
     bindOfferButton('btnAccessFrenchFormation', 'formation', 'formation.html?section=francais');
+    bindOfferButton('btnAccessSvtFormation', 'formation', 'formation.html?section=svt');
 }
 
 // =======================
@@ -1235,7 +1236,11 @@ async function login() {
 }
 
 async function accessWithCode(offreType, destination = '') {
-    const formationDestinations = ['formation.html?section=culture', 'formation.html?section=francais'];
+    const formationDestinations = [
+        'formation.html?section=culture',
+        'formation.html?section=francais',
+        'formation.html?section=svt'
+    ];
     const formationDestination = formationDestinations.includes(destination) ? destination : '';
     const authLogged = localStorage.getItem(AUTH_LOGGED_IN_KEY) === 'true';
     const authEmail = localStorage.getItem(AUTH_EMAIL_KEY);

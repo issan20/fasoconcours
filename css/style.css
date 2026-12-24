@@ -893,6 +893,89 @@ button:hover {
         url('../assets/FRANCAIS.jpg') center / cover no-repeat;
 }
 
+.formation-rubrique-svt {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/svt.png') center / cover no-repeat;
+}
+
+.formation-rubrique-litterature {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/litterature.jpeg') center / cover no-repeat;
+}
+
+.formation-rubrique-maths {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/maths.jpeg') center / cover no-repeat;
+}
+
+.formation-rubrique-physique {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/physique_chimie.jpeg') center / cover no-repeat;
+}
+
+.formation-rubrique-droit {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/droit_économie.png') center / cover no-repeat;
+}
+
+.formation-rubrique-psychotechnique {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/psychotechnique.jpeg') center / cover no-repeat;
+}
+
+.rubrique-card.disabled.formation-rubrique-litterature {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/litterature.jpeg') center / cover no-repeat;
+}
+
+.rubrique-card.disabled.formation-rubrique-maths {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/maths.jpeg') center / cover no-repeat;
+}
+
+.rubrique-card.disabled.formation-rubrique-physique {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/physique_chimie.jpeg') center / cover no-repeat;
+}
+
+.rubrique-card.disabled.formation-rubrique-droit {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/droit_économie.png') center / cover no-repeat;
+}
+
+.rubrique-card.disabled.formation-rubrique-psychotechnique {
+    background:
+        linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.7)),
+        url('../assets/psychotechnique.jpeg') center / cover no-repeat;
+}
+
+.formation-subrubrique-card {
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+}
+
+.formation-svt-botanique,
+.formation-svt-geologie,
+.formation-svt-ecologie,
+.formation-svt-biologie-humaine,
+.formation-svt-biologie-animale,
+.formation-svt-pathologie {
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.72)),
+        url('../assets/svt.png');
+}
+
 .formation-rubrique-access {
     position: relative;
     z-index: 1;
@@ -2831,6 +2914,98 @@ button:hover {
 }
 
 /* ================= 2. EN-TÊTE DE LEÇON (Page unique pour chaque leçon) ================= */
+.lesson-content-body h1,
+.lesson-content-body h2,
+.lesson-content-body h3,
+.lesson-content-body h4,
+.lesson-content-body strong {
+    font-weight: 800;
+}
+
+.lesson-content-body h1,
+.lesson-content-body h2,
+.lesson-content-body h3,
+.lesson-content-body h4,
+.lesson-title,
+.lesson-chapter-parent,
+.chapter-cover-title,
+.formation-page h3,
+.formation-page h4:not(.formation-footnotes-title) {
+    color: #000000;
+}
+
+.lesson-content-body .formation-formula {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 18px auto;
+    padding: 0;
+    text-align: center;
+    font-weight: 800;
+    font-style: italic;
+}
+
+.lesson-content-body .formation-bullet-list {
+    list-style: none;
+    margin: 10px 0 16px 20px;
+    padding-left: 18px;
+    text-align: left;
+}
+
+.lesson-content-body .formation-bullet-list > li {
+    margin-bottom: 5px;
+}
+
+.lesson-content-body .formation-bullet-list > li::before {
+    content: "•";
+    display: inline-block;
+    width: 1.15em;
+    margin-left: -1.15em;
+    color: #075c2e;
+    font-weight: 700;
+}
+
+.lesson-content-body .formation-bullet-list .formation-bullet-list {
+    margin: 6px 0 8px 18px;
+}
+
+.lesson-content-body .formation-bullet-list .formation-bullet-list > li::before {
+    content: "◦";
+    color: #0a7f3f;
+    font-size: 1.05em;
+}
+
+.lesson-content-body .formation-bullet-list .formation-bullet-list .formation-bullet-list {
+    margin: 4px 0 6px 18px;
+}
+
+.lesson-content-body .formation-bullet-list .formation-bullet-list .formation-bullet-list > li::before {
+    content: "▪";
+    color: #496056;
+    font-size: 0.9em;
+}
+
+.lesson-content-body .formation-bullet-list .formation-bullet-list .formation-bullet-list .formation-bullet-list > li::before {
+    content: "–";
+    color: #496056;
+    font-size: 1em;
+}
+
+.lesson-content-body .formation-ordered-list {
+    list-style: decimal;
+    margin: 10px 0 16px 24px;
+    padding-left: 20px;
+    text-align: left;
+}
+
+.lesson-content-body .formation-ordered-list > li {
+    margin-bottom: 6px;
+}
+
+.lesson-content-body .formation-ordered-list > li::before {
+    content: none;
+}
+
 .lesson-header-box {
     text-align: center;
     max-width: 820px;
@@ -2876,41 +3051,82 @@ button:hover {
     font-family: inherit;
 }
 
+.lesson-content-body h2.svt-section-heading {
+    display: block;
+    max-width: 780px;
+    margin: 34px auto 20px;
+    padding: 13px 20px;
+    text-align: center;
+    background: linear-gradient(180deg, #f2fbf5 0%, #e6f6ec 100%);
+    border: 2px solid #0a7f3f;
+    border-left: 6px solid #0a7f3f;
+    border-right: 6px solid #0a7f3f;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(10, 127, 63, 0.1);
+    color: #064c26;
+    font-size: clamp(1.08rem, 2vw, 1.35rem);
+    font-weight: 800;
+    line-height: 1.32;
+    text-transform: uppercase;
+}
+
+.lesson-content-body h2.svt-section-heading:first-child {
+    margin-top: 12px;
+}
+
 /* ================= 3. SOUS-TITRES DES LEÇONS (H3 & H4) ================= */
-/* Titres H3 - Bien encadrés et centrés en Bleu Océan Profond */
+/* Aucun encadré : les niveaux suivent uniquement la hiérarchie du document */
 .formation-page h3 {
     display: block;
-    max-width: 86%;
-    margin: 32px auto 18px;
-    padding: 10px 20px;
-    text-align: center;
-    background: linear-gradient(135deg, #f0f7fb 0%, #e2f0f8 100%);
-    border: 2px solid #1a6f9a;
-    border-radius: 8px;
-    color: #0b4c6d;
+    max-width: 100%;
+    margin: 28px 0 14px;
+    padding: 0;
+    text-align: left;
+    background: none;
+    border: 0;
+    color: #000000;
     font-family: inherit;
     font-size: clamp(1.08rem, 1.9vw, 1.35rem);
     font-weight: 700;
     line-height: 1.35;
-    box-shadow: 0 3px 10px rgba(26, 111, 154, 0.1);
+    box-shadow: none;
 }
 
-/* Sous-titres H4 - Bien encadrés et centrés en Bronze Ambré */
+.formation-page h5 {
+    display: block;
+    margin: 16px 0 10px;
+    padding: 0;
+    text-align: left;
+    background: none;
+    border: 0;
+    color: #000000;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    box-shadow: none;
+}
+
+.formation-table-wrapper td.formation-formula {
+    text-align: center;
+    font-weight: 800;
+    font-style: italic;
+}
+
+/* Sous-titres H4 - titres simples, sans encadré */
 .formation-page h4:not(.formation-footnotes-title) {
     display: block;
-    max-width: 80%;
-    margin: 22px auto 14px;
-    padding: 8px 16px;
-    text-align: center;
-    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-    border: 1.5px solid #d97706;
-    border-radius: 6px;
-    color: #78350f;
+    max-width: 100%;
+    margin: 20px 0 12px;
+    padding: 0;
+    text-align: left;
+    background: none;
+    border: 0;
+    color: #000000;
     font-family: inherit;
     font-size: clamp(0.95rem, 1.4vw, 1.15rem);
     font-weight: 700;
     line-height: 1.35;
-    box-shadow: 0 2px 8px rgba(217, 119, 6, 0.08);
+    box-shadow: none;
 }
 
 /* ================= 4. TABLEAUX RÉACTIFS ET CONTENU INTUITIF ================= */
@@ -3158,15 +3374,15 @@ button:hover {
     }
 
     .formation-page h3 {
-        max-width: 96%;
-        margin: 24px auto 14px;
-        padding: 8px 14px;
+        max-width: 100%;
+        margin: 24px 0 14px;
+        padding: 0;
     }
 
     .formation-page h4:not(.formation-footnotes-title) {
-        max-width: 94%;
-        margin: 18px auto 10px;
-        padding: 6px 12px;
+        max-width: 100%;
+        margin: 18px 0 10px;
+        padding: 0;
     }
 
     .formation-navigation {

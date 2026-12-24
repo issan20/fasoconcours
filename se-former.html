@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 <title>Se former - FasoConcours</title>
-<link rel="stylesheet" href="css/style.css?v=20261120b">
+<link rel="stylesheet" href="css/style.css?v=20261224j">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 </head>
@@ -55,32 +55,34 @@
                 Accéder à la formation
             </button>
         </article>
-        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+        <article class="rubrique-card disabled formation-rubrique-card formation-rubrique-litterature" aria-disabled="true">
             <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
             <h4>LITTÉRATURE - PHILOSOPHIE</h4>
             <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
         </article>
-        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+        <article class="rubrique-card disabled formation-rubrique-card formation-rubrique-maths" aria-disabled="true">
             <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
             <h4>MATHÉMATIQUES</h4>
             <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
         </article>
-        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+        <article class="rubrique-card disabled formation-rubrique-card formation-rubrique-physique" aria-disabled="true">
             <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
             <h4>PHYSIQUE - CHIMIE</h4>
             <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
         </article>
-        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
-            <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
-            <h4>SCIENCE DE LA VIE ET DE LA TERRE</h4>
-            <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
+        <article class="rubrique-card formation-rubrique-card formation-rubrique-svt">
+            <div class="rubrique-top"><span class="rubrique-badge ready">Disponible</span></div>
+            <h4>SCIENCES DE LA VIE ET DE LA TERRE</h4>
+            <button id="btnAccessSvtFormation" class="formation-rubrique-access" type="button">
+                Accéder à la formation
+            </button>
         </article>
-        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+        <article class="rubrique-card disabled formation-rubrique-card formation-rubrique-droit" aria-disabled="true">
             <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
             <h4>DROIT - SOCIOLOGIE - ÉCONOMIE</h4>
             <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
         </article>
-        <article class="rubrique-card disabled formation-rubrique-card" aria-disabled="true">
+        <article class="rubrique-card disabled formation-rubrique-card formation-rubrique-psychotechnique" aria-disabled="true">
             <div class="rubrique-top"><span class="rubrique-badge soon">En cours</span></div>
             <h4>PSYCHOTECHNIQUE</h4>
             <button class="formation-rubrique-access" type="button" disabled>Accéder à la formation</button>
@@ -101,7 +103,7 @@
     <p class="footer-copy">&copy; 2026 FasoConcours - Tous droits réservés.</p>
 </footer>
 
-<script src="js/app.js?v=20261120a"></script>
+<script src="js/app.js?v=20261223e"></script>
 
 <script>
 // ✅ Pas d'auto-déverrouillage : l'utilisateur doit cliquer sur le bouton "Accéder avec mon code"

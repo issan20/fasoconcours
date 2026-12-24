@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fasoconcours-v33';
+const CACHE_NAME = 'fasoconcours-v50';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -16,7 +16,9 @@ const PRECACHE_URLS = [
   '/js/quiz-data-francais-orthographe.js',
   '/js/quiz-data-francais-conjugaison.js',
   '/js/quiz-data-francais-vocabulaire.js',
-  '/assets/logofasoconcours.png'
+  '/assets/logofasoconcours.png',
+  '/assets/francais-formation.json',
+  '/assets/svt-formation.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -42,6 +44,20 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   // Ne pas intercepter les fichiers volumineux docx
   if (event.request.url.includes('.docx')) return;
+
+  // Stratégie network-first pour les JSON de formation (toujours à jour en ligne, dispo hors ligne)
+  if (event.request.url.includes('-formation.json')) {
+    event.respondWith(
+      fetch(event.request).then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

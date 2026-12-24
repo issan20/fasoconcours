@@ -386,7 +386,7 @@
         documentOrder.forEach(item => {
             if (item.type === 'section') {
                 const tocSection = buildSection(item.section);
-                if (item.section.part) generatedToc.push(tocSection);
+                generatedToc.push(tocSection);
                 return;
             }
 
@@ -863,6 +863,361 @@
         return { pages: generatedPages, tocTree: generatedToc };
     }
 
+    function normalizeSvtHtml(html) {
+        const container = document.createElement('div');
+        container.innerHTML = html;
+
+        const plainText = node => (node.textContent || '').replace(/\s+/g, ' ').trim();
+        const stripLeadingNumber = value =>
+            value.replace(/^\s*(?:\d+(?:\.\d+)*\s*[.)]?\s*|[A-Z]\s*[.)-]\s*)/, '').trim();
+        const isNumberedParagraph = node =>
+            node && node.tagName === 'P' && /^\s*\d+[.)]\s+/.test(plainText(node));
+        const bodyStartPattern = /\s+(?=(?:L['’]|Le\b|La\b|Les\b|Un\b|Une\b|Il\b|Elle\b|Ils\b|Elles\b|Selon\b|À\b|Au\b|Dans\b|Pour\b|Cette\b|Ces\b|On\b|Parmi\b|Contrairement\b|Après\b|Ainsi\b|Lorsque\b|Tout\b|Toute\b|Chaque\b|Des\b|De\b|Elle\b|Ils\b|Elles\b))/;
+        const entries = Array.from(container.querySelectorAll('h2, h3, h4, p'));
+        const headings = [];
+
+        entries.forEach(element => {
+            if (/^H[234]$/.test(element.tagName)) {
+                let title = stripLeadingNumber(plainText(element));
+                title = title.replace(/^[A-Z]\s*[.)]\s*/, '').trim();
+                if (!title) {
+                    element.remove();
+                    return;
+                }
+                headings.push({ element, title });
+                return;
+            }
+
+            if (element.tagName !== 'P' || !element.parentElement || element.closest('table')) return;
+            const text = plainText(element);
+            const numbered = text.match(/^\s*(\d+)[.)]\s+(.+)$/);
+            if (!numbered) {
+                if (text.length <= 95 && !/[:=.!?]$/.test(text) && !/[=Σ√×÷]/.test(text)) {
+                    const heading = document.createElement('h2');
+                    headings.push({ element: heading, title: text });
+                    element.replaceWith(heading);
+                }
+                return;
+            }
+            const content = numbered[2].trim();
+            const bodyBoundary = content.slice(20).search(bodyStartPattern);
+            const boundary = bodyBoundary >= 0 ? 20 + bodyBoundary : -1;
+            const firstColon = content.indexOf(':');
+            const isNumberedList = isNumberedParagraph(element.previousElementSibling)
+                || isNumberedParagraph(element.nextElementSibling);
+
+            if (!isNumberedList && boundary >= 0 && (firstColon === -1 || firstColon > boundary)) {
+                const splitAt = boundary;
+                const title = content.slice(0, splitAt).trim();
+                const body = content.slice(splitAt).trim();
+                const heading = document.createElement('h2');
+                headings.push({ element: heading, title });
+                element.replaceWith(heading);
+                if (body) {
+                    const paragraph = document.createElement('p');
+                    paragraph.textContent = body;
+                    heading.after(paragraph);
+                }
+            } else if (!isNumberedList && content.length <= 88 && !/:/.test(content)) {
+                const heading = document.createElement('h2');
+                headings.push({ element: heading, title: content });
+                element.replaceWith(heading);
+            }
+        });
+
+        let subtitleNumber = 0;
+        headings.forEach(({ element, title }) => {
+            if (!container.contains(element)) return;
+            subtitleNumber += 1;
+            const cleanTitle = title
+                .replace(/^ypologie\b/i, 'Typologie')
+                .replace(/^tructure\b/i, 'Structure')
+                .replace(/\bdes consommateur$/i, 'des consommateurs');
+            element.innerHTML = `<strong>${subtitleNumber}. ${escapeHtml(cleanTitle)}</strong>`;
+        });
+
+        const paragraphs = Array.from(container.querySelectorAll('p')).filter(paragraph =>
+            paragraph.parentElement && !paragraph.closest('table')
+        );
+        paragraphs.forEach(paragraph => {
+            if (!container.contains(paragraph)) return;
+            let content = paragraph.innerHTML.trim();
+            const numberedItem = content.match(/^\s*(?:<strong>\s*)?(\d+|[A-Z])\s*[.)-]\s*/i);
+            const bulletedItem = content.match(/^\s*(?:<strong>\s*)?[•\-]\s*/);
+            if (numberedItem || bulletedItem) {
+                content = content
+                    .replace(/^\s*<strong>\s*(?:(?:\d+|[A-Z])\s*[.)-]\s*|[•\-]\s*)/i, '<strong>')
+                    .replace(/^\s*(?:(?:\d+|[A-Z])\s*[.)-]\s*|[•\-]\s*)/i, '');
+                const item = document.createElement('li');
+                item.innerHTML = content;
+                const previous = paragraph.previousElementSibling;
+                const list = previous && previous.tagName === 'UL'
+                    && previous.classList.contains('formation-bullet-list')
+                    ? previous
+                    : document.createElement('ul');
+                list.className = 'formation-bullet-list';
+                if (list !== previous) paragraph.before(list);
+                list.appendChild(item);
+                paragraph.remove();
+                return;
+            }
+
+            const labeledParagraphs = [paragraph];
+            let nextParagraph = paragraph.nextElementSibling;
+            while (nextParagraph && nextParagraph.tagName === 'P'
+                && !nextParagraph.closest('table')
+                && /^\s*<strong>[^<]{1,70}:\s*<\/strong>/i.test(nextParagraph.innerHTML)) {
+                labeledParagraphs.push(nextParagraph);
+                nextParagraph = nextParagraph.nextElementSibling;
+            }
+            if (labeledParagraphs.length > 1
+                && /^\s*<strong>[^<]{1,70}:\s*<\/strong>/i.test(content)) {
+                const list = document.createElement('ul');
+                list.className = 'formation-bullet-list';
+                paragraph.before(list);
+                labeledParagraphs.forEach(itemParagraph => {
+                    const item = document.createElement('li');
+                    item.innerHTML = itemParagraph.innerHTML
+                        .replace(/^\s*<strong>\s*(?:(?:\d+|[A-Z])\s*[.)-]\s*|[•\-]\s*)/i, '<strong>')
+                        .replace(/^\s*(?:(?:\d+|[A-Z])\s*[.)-]\s*|[•\-]\s*)/i, '');
+                    list.appendChild(item);
+                    itemParagraph.remove();
+                });
+                return;
+            }
+
+            content = content.replace(
+                /^([^<:]{1,70}:)/,
+                '<strong>$1</strong>'
+            );
+            paragraph.innerHTML = content;
+
+            if (/La fréquence \(F\)/i.test(paragraph.textContent)) {
+                const next = paragraph.nextElementSibling;
+                if (!next || !/F\s*=/.test(next.textContent)) {
+                    const formula = document.createElement('p');
+                    formula.className = 'formation-formula';
+                    formula.innerHTML = '<strong>F = (Nombre de relevés contenant l’espèce / Nombre total de relevés) × 100</strong>';
+                    paragraph.after(formula);
+                }
+            } else if (/La dominance \(D\)/i.test(paragraph.textContent)) {
+                const next = paragraph.nextElementSibling;
+                if (!next || !/D\s*=/.test(next.textContent)) {
+                    const formula = document.createElement('p');
+                    formula.className = 'formation-formula';
+                    formula.innerHTML = '<strong>D = (Effectif de l’espèce / Effectif total de la communauté) × 100</strong>';
+                    paragraph.after(formula);
+                }
+            }
+
+            if (/(?:=|Σ|√|×|÷)/.test(paragraph.textContent)
+                && !paragraph.classList.contains('formation-formula')) {
+                paragraph.classList.add('formation-formula');
+                if (!paragraph.querySelector('strong')) {
+                    paragraph.innerHTML = `<strong>${paragraph.innerHTML}</strong>`;
+                }
+            }
+        });
+
+        return container.innerHTML;
+    }
+
+    function parseSvtFormation(data) {
+        const sourceParts = data.parts || data.Parts;
+        if (!Array.isArray(sourceParts) || !sourceParts.length) {
+            throw new Error('Les parties de la formation SVT sont introuvables.');
+        }
+
+        const introduction = data.introduction || data.Introduction || '';
+        const introTitle = typeof introduction === 'object'
+            ? (introduction.title || 'Introduction générale')
+            : 'Introduction générale';
+        const introHtml = typeof introduction === 'object'
+            ? (introduction.html || '')
+            : String(introduction || '');
+
+        const generatedPages = [];
+        const generatedToc = [];
+        const chapterRefs = [];
+
+        if (introHtml) {
+            const introPageIndex = generatedPages.length;
+            generatedPages.push({
+                pageIndex: introPageIndex,
+                type: 'supplementary',
+                chapterLabel: 'Introduction',
+                chapterFullName: introTitle,
+                pageTitle: introTitle,
+                html: `
+                    <div class="chapter-cover-card standalone-unit">
+                        <span class="chapter-cover-badge">Introduction</span>
+                        <h1 class="chapter-cover-title">${escapeHtml(introTitle)}</h1>
+                    </div>
+                    <div class="lesson-content-body">${introHtml}</div>
+                    <div class="lesson-footer-nav">
+                        <span></span>
+                        <button type="button" class="lesson-nav-btn next" data-page="${introPageIndex + 1}">Commencer la Partie 1 →</button>
+                    </div>
+                `,
+                contentSearchText: `${introTitle} ${introHtml.replace(/<[^>]+>/g, ' ')}`
+            });
+            generatedToc.push({
+                kind: 'supplementary_item',
+                title: introTitle,
+                pageIndex: introPageIndex,
+                number: null,
+                children: []
+            });
+        }
+
+        sourceParts.forEach((rawPart, partIndex) => {
+            const partId = rawPart.id || rawPart.Id || `partie-${partIndex + 1}`;
+            const partTitle = rawPart.title || rawPart.Title || `Partie ${partIndex + 1}`;
+            const chapters = rawPart.chapters || rawPart.Chapters || [];
+            if (!Array.isArray(chapters) || !chapters.length) {
+                throw new Error(`Aucun chapitre n'est disponible pour ${partTitle}.`);
+            }
+
+            const partCoverIndex = generatedPages.length;
+            const tocPart = {
+                kind: 'part',
+                id: partId,
+                title: partTitle.replace(/^Partie\s+\d+\s*:\s*/i, '').trim(),
+                chapterLabel: partTitle,
+                pageIndex: partCoverIndex,
+                children: []
+            };
+
+            generatedPages.push({
+                pageIndex: partCoverIndex,
+                type: 'part_cover',
+                chapterLabel: partTitle,
+                chapterFullName: partTitle,
+                pageTitle: partTitle,
+                html: '',
+                contentSearchText: partTitle
+            });
+
+            chapters.forEach((rawChapter, chapterIndex) => {
+                const chapterNumber = rawChapter.number || chapterIndex + 1;
+                const chapterLabel = rawChapter.label || `Chapitre ${chapterNumber}`;
+                const chapterTitle = (rawChapter.title || rawChapter.Title || '').trim();
+                const chapterFullName = rawChapter.fullTitle || `${chapterLabel} : ${chapterTitle}`;
+                const sections = (rawChapter.lessons || rawChapter.Lessons || [])
+                    .map((section, sectionIndex) => {
+                        const rawTitle = (section.title || section.Title || '').trim();
+                        const roman = (section.roman || '').trim() || String(sectionIndex + 1);
+                        const fullTitle = (section.fullTitle || `${roman}. ${rawTitle}`).trim();
+                        return {
+                            number: section.number || sectionIndex + 1,
+                            roman,
+                            title: rawTitle,
+                            fullTitle,
+                            html: section.html || section.Html || ''
+                        };
+                    })
+                    .filter(section => section.title && section.html);
+
+                const chapterPageIndex = generatedPages.length;
+                const chapterBodyHtml = sections.map(section => `
+                    <h2 class="svt-section-heading">${escapeHtml(section.fullTitle)}</h2>
+                    ${section.html}
+                `).join('');
+                const textContent = document.createElement('div');
+                textContent.innerHTML = chapterBodyHtml;
+
+                generatedPages.push({
+                    pageIndex: chapterPageIndex,
+                    type: 'svt_chapter',
+                    chapterLabel: partTitle,
+                    chapterFullName,
+                    lessonNumber: chapterNumber,
+                    lessonTotal: chapters.length,
+                    lessonTitle: chapterTitle,
+                    pageTitle: `${partTitle} • ${chapterFullName}`,
+                    html: `
+                        <div class="lesson-header-box">
+                            <div class="lesson-chapter-parent">${escapeHtml(partTitle)}</div>
+                            <span class="lesson-badge">${escapeHtml(chapterLabel)} sur ${chapters.length}</span>
+                            <h2 class="lesson-title">${escapeHtml(chapterTitle)}</h2>
+                        </div>
+                        <div class="lesson-content-body">${chapterBodyHtml}</div>
+                    `,
+                    contentSearchText: `${chapterFullName} ${textContent.textContent || ''}`
+                });
+
+                chapterRefs.push({
+                    pageIndex: chapterPageIndex,
+                    partCoverIndex,
+                    chapterIndex,
+                    chapterNumber,
+                    isLastInPart: chapterIndex === chapters.length - 1,
+                    isLastOverall: partIndex === sourceParts.length - 1 && chapterIndex === chapters.length - 1
+                });
+
+                tocPart.children.push({
+                    kind: 'lesson',
+                    title: chapterTitle,
+                    pageIndex: chapterPageIndex,
+                    badge: `Ch.${chapterNumber}`,
+                    number: null
+                });
+            });
+
+            const chapterCardsHtml = tocPart.children.map((child, idx) => `
+                <button type="button" class="chapter-lesson-card" data-page="${child.pageIndex}">
+                    <span class="lesson-card-num">Chapitre ${idx + 1}</span>
+                    <span class="lesson-card-name">${escapeHtml(child.title)}</span>
+                    <span class="lesson-card-arrow">→</span>
+                </button>
+            `).join('');
+
+            const firstChapterPage = tocPart.children[0].pageIndex;
+            const startBtnHtml = `<button type="button" class="chapter-start-btn" data-page="${firstChapterPage}">Commencer : Chapitre 1 — ${escapeHtml(tocPart.children[0].title)} →</button>`;
+
+            generatedPages[partCoverIndex].html = `
+                <div class="chapter-cover-card">
+                    <span class="chapter-cover-badge">Formation</span>
+                    <h1 class="chapter-cover-title">${escapeHtml(partTitle)}</h1>
+                    <div class="chapter-lessons-box">
+                        <h3 class="chapter-lessons-box-title">Chapitres au programme (${tocPart.children.length})</h3>
+                        <div class="chapter-lessons-list">${chapterCardsHtml}</div>
+                        ${startBtnHtml}
+                    </div>
+                </div>
+            `;
+            generatedPages[partCoverIndex].contentSearchText = `${partTitle} ${tocPart.children.map(child => child.title).join(' ')}`;
+
+            generatedToc.push(tocPart);
+        });
+
+        chapterRefs.forEach(ref => {
+            const page = generatedPages[ref.pageIndex];
+            const previousPageIndex = ref.chapterIndex > 0
+                ? ref.pageIndex - 1
+                : ref.partCoverIndex;
+            const previousLabel = ref.chapterIndex > 0
+                ? `← Chapitre ${ref.chapterNumber - 1}`
+                : '← Présentation de la partie';
+            const nextPageIndex = ref.isLastOverall ? ref.pageIndex : ref.pageIndex + 1;
+            let nextLabel = 'Fin de la formation';
+            if (!ref.isLastInPart) {
+                const nextChapter = generatedPages[ref.pageIndex + 1];
+                nextLabel = `Chapitre ${ref.chapterNumber + 1} : ${escapeHtml(nextChapter.lessonTitle)} →`;
+            } else if (!ref.isLastOverall) {
+                nextLabel = 'Partie suivante →';
+            }
+            page.html += `
+                <div class="lesson-footer-nav">
+                    <button type="button" class="lesson-nav-btn prev" data-page="${previousPageIndex}">${previousLabel}</button>
+                    <button type="button" class="lesson-nav-btn next" data-page="${nextPageIndex}" ${ref.isLastOverall ? 'disabled' : ''}>${nextLabel}</button>
+                </div>
+            `;
+        });
+
+        return { pages: generatedPages, tocTree: generatedToc };
+    }
+
     function addRubricLandingPage(parsed, title, categories) {
         parsed.pages.forEach(page => {
             page.pageIndex += 1;
@@ -886,7 +1241,7 @@
                 ${partCover.html}
             `;
             return `
-                <button type="button" class="rubrique-card formation-subrubrique-card" data-page="${part.pageIndex}">
+                <button type="button" class="rubrique-card formation-subrubrique-card formation-svt-${category.id}" data-page="${part.pageIndex}">
                     <span class="rubrique-badge ready">Disponible</span>
                     <h2>${escapeHtml(category.title)}</h2>
                 </button>
@@ -933,12 +1288,30 @@
         const elements = getElements();
         if (!elements.toc || !tocTree.length) return;
 
+        const toRoman = number => {
+            const values = [
+                [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+                [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+                [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+            ];
+            let result = '';
+            let remaining = number;
+            values.forEach(([value, numeral]) => {
+                while (remaining >= value) {
+                    result += numeral;
+                    remaining -= value;
+                }
+            });
+            return result;
+        };
+
         const renderNode = node => {
             const isLeaf = node.kind === 'lesson' || node.kind === 'supplementary_item';
             if (isLeaf || !node.children.length) {
+                const nodeBadge = node.badge || (node.number ? `L${node.number}` : '');
                 return `
                     <button type="button" class="toc-lesson-btn" data-page="${node.pageIndex}">
-                        ${node.number ? `<span class="toc-les-num">L${node.number}</span>` : ''}
+                        ${nodeBadge ? `<span class="toc-les-num">${escapeHtml(nodeBadge)}</span>` : ''}
                         <span class="toc-les-title">${escapeHtml(node.title)}</span>
                     </button>
                 `;
@@ -955,7 +1328,7 @@
             const itemClass = isPart
                 ? 'formation-toc-part-item'
                 : (isGroup ? 'formation-toc-group-item' : 'formation-toc-chapter-node');
-            const label = isPart ? 'Partie'
+            const label = isPart ? `Partie ${toRoman(node.number || 1)}`
                 : (isGroup ? 'Rubrique'
                     : (node.kind === 'chapter' ? node.chapterLabel : node.chapterLabel));
             const title = node.kind === 'chapter'
@@ -975,7 +1348,11 @@
             `;
         };
 
-        elements.toc.innerHTML = tocTree.map(renderNode).join('');
+        let partCounter = 0;
+        elements.toc.innerHTML = tocTree.map(node => {
+            if (node.kind === 'part') node.number = ++partCounter;
+            return renderNode(node);
+        }).join('');
 
         elements.toc.querySelectorAll('summary[data-page]').forEach(summary => {
             summary.addEventListener('click', event => {
@@ -1048,6 +1425,10 @@
             elements.pageInfo.textContent = `${page.chapterFullName}`;
         } else if (page.type === 'lesson' || page.type === 'french_lesson') {
             elements.pageInfo.textContent = `${page.chapterLabel} • Leçon ${page.lessonNumber} / ${page.lessonTotal}`;
+        } else if (page.type === 'svt_section') {
+            elements.pageInfo.textContent = `${page.chapterLabel} • ${page.roman}`;
+        } else if (page.type === 'svt_chapter') {
+            elements.pageInfo.textContent = `${page.chapterLabel} • Chapitre ${page.lessonNumber} / ${page.lessonTotal}`;
         } else if (page.type === 'supplementary_item') {
             elements.pageInfo.textContent = page.pageTitle;
         } else {
@@ -1127,12 +1508,60 @@
         showPage(foundIndex);
     }
 
+    async function loadSvtFormation() {
+        const elements = getElements();
+        const isLocalFile = window.location.protocol === 'file:';
+
+        try {
+            const response = await fetch('assets/svt-formation.json?v=20261224g', { cache: 'no-cache' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            const parsed = addRubricLandingPage(parseSvtFormation(data), 'SCIENCES DE LA VIE ET DE LA TERRE', [
+                { id: 'botanique', title: 'BOTANIQUE' },
+                { id: 'geologie', title: 'GÉOLOGIE' },
+                { id: 'ecologie', title: 'ÉCOLOGIE' },
+                { id: 'biologie-humaine', title: 'BIOLOGIE HUMAINE' },
+                { id: 'biologie-animale', title: 'BIOLOGIE ANIMALE' },
+                { id: 'pathologie', title: 'PATHOLOGIE' }
+            ]);
+            pages = parsed.pages;
+            tocTree = parsed.tocTree;
+
+            const requestedPart = new URLSearchParams(window.location.search).get('part');
+            const selectedPart = requestedPart
+                ? tocTree.find(part => part.id === requestedPart)
+                : null;
+            if (requestedPart && !selectedPart) throw new Error('La sous-rubrique demandée n’existe pas.');
+
+            const readerTitle = document.getElementById('formationReaderTitle');
+            if (readerTitle) readerTitle.textContent = 'Se former en SVT';
+            const searchInput = document.getElementById('formationSearchQuery');
+            if (searchInput) searchInput.placeholder = 'Ex. photosynthèse';
+            document.title = 'Formation SVT - FasoConcours';
+
+            buildTableOfContents();
+            elements.status.textContent = '';
+            const requestedPage = Number(window.location.hash.replace('#page-', '')) - 1;
+            showPage(Number.isInteger(requestedPage) && requestedPage >= 0 && requestedPage < pages.length
+                ? requestedPage
+                : (selectedPart ? selectedPart.pageIndex : 0));
+        } catch (error) {
+            console.error('Erreur détaillée de chargement de la formation SVT:', error);
+            elements.status.textContent = isLocalFile
+                ? 'La formation doit être ouverte depuis un serveur web.'
+                : 'Impossible de charger le contenu de la formation SVT.';
+            elements.content.innerHTML = isLocalFile
+                ? '<p class="formation-error">Ouvrez ce projet avec un serveur local (Live Server ou Python) puis rechargez la page.</p>'
+                : `<p class="formation-error">Le contenu est momentanément indisponible. Rechargez la page et réessayez.<br><small style="font-weight:normal;opacity:0.85;">Détail : ${escapeHtml(error.message || String(error))}</small></p>`;
+        }
+    }
+
     async function loadFrenchFormation() {
         const elements = getElements();
         const isLocalFile = window.location.protocol === 'file:';
 
         try {
-            const response = await fetch('assets/francais-formation.json', { cache: 'no-cache' });
+            const response = await fetch('assets/francais-formation.json?v=20261224g', { cache: 'no-cache' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             const parsed = addRubricLandingPage(parseFrenchFormation(data), 'FRANÇAIS', [
@@ -1152,6 +1581,8 @@
 
             const readerTitle = document.getElementById('formationReaderTitle');
             if (readerTitle) readerTitle.textContent = 'Se former en français';
+            const searchInput = document.getElementById('formationSearchQuery');
+            if (searchInput) searchInput.placeholder = 'Ex. subjonctif';
             document.title = 'Formation de français - FasoConcours';
 
             buildTableOfContents();
@@ -1188,6 +1619,10 @@
 
         const params = new URLSearchParams(window.location.search);
         const section = params.get('section');
+        if (section === 'svt') {
+            await loadSvtFormation();
+            return;
+        }
         if (section === 'francais') {
             await loadFrenchFormation();
             return;
@@ -1228,9 +1663,11 @@
                     { id: 'afrique', title: "CONNAÎTRE L'AFRIQUE" },
                     { id: 'monde', title: 'CONNAÎTRE LE MONDE' }
                 ]);
-                const readerTitle = document.getElementById('formationReaderTitle');
-                if (readerTitle) readerTitle.textContent = 'Culture générale';
-                document.title = 'Formation en culture générale - FasoConcours';
+            const readerTitle = document.getElementById('formationReaderTitle');
+            if (readerTitle) readerTitle.textContent = 'Culture générale';
+            const searchInput = document.getElementById('formationSearchQuery');
+            if (searchInput) searchInput.placeholder = 'Ex. Ouagadougou';
+            document.title = 'Formation en culture générale - FasoConcours';
             }
             pages = parsed.pages;
             tocTree = parsed.tocTree;
@@ -1293,6 +1730,7 @@
         // Navigation clavier (Flèches gauche / droite sur PC)
         window.addEventListener('keydown', (e) => {
             if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+            if (pages[currentPage]?.type === 'rubric_landing') return;
             if (e.key === 'ArrowRight' || e.key === 'Right') {
                 e.preventDefault();
                 if (currentPage < pages.length - 1) showPage(currentPage + 1);
@@ -1313,6 +1751,7 @@
         }, { passive: true });
 
         window.addEventListener('touchend', (e) => {
+            if (pages[currentPage]?.type === 'rubric_landing') return;
             if (!e.changedTouches || !e.changedTouches[0]) return;
             const touchEndX = e.changedTouches[0].clientX;
             const touchEndY = e.changedTouches[0].clientY;
